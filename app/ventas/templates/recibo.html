@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<style>
+  @page {
+    size: A4;
+    margin: 2cm;
+  }
+  body {
+    font-family: 'Helvetica', 'Arial', sans-serif;
+    font-size: 12px;
+    color: #333;
+  }
+  .header {
+    text-align: center;
+    border-bottom: 2px solid #1a73e8;
+    padding-bottom: 10px;
+    margin-bottom: 20px;
+  }
+  .header h1 {
+    color: #1a73e8;
+    margin: 0;
+    font-size: 20px;
+  }
+  .header p {
+    margin: 4px 0;
+    color: #666;
+  }
+  .info-grid {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+  .info-box {
+    width: 48%;
+  }
+  .info-box h3 {
+    margin: 0 0 5px 0;
+    font-size: 13px;
+    color: #1a73e8;
+  }
+  .info-box p {
+    margin: 2px 0;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 20px;
+  }
+  th {
+    background-color: #1a73e8;
+    color: white;
+    padding: 8px 6px;
+    text-align: left;
+    font-size: 11px;
+  }
+  td {
+    padding: 6px;
+    border-bottom: 1px solid #ddd;
+  }
+  .text-right {
+    text-align: right;
+  }
+  .text-center {
+    text-align: center;
+  }
+  .totals {
+    margin-left: auto;
+    width: 300px;
+  }
+  .totals table {
+    margin-bottom: 0;
+  }
+  .totals td {
+    border-bottom: none;
+    padding: 4px 6px;
+  }
+  .totals .total-final {
+    font-weight: bold;
+    font-size: 14px;
+    border-top: 2px solid #333;
+  }
+  .footer {
+    text-align: center;
+    color: #999;
+    font-size: 10px;
+    margin-top: 30px;
+    border-top: 1px solid #ddd;
+    padding-top: 10px;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: bold;
+  }
+  .badge-completada {
+    background-color: #e8f5e9;
+    color: #2e7d32;
+  }
+  .badge-anulada {
+    background-color: #fce4ec;
+    color: #c62828;
+  }
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>RECIBO DE VENTA</h1>
+  <p>Sistema de Gestión Empresarial</p>
+  <p><strong>Recibo N°:</strong> {{ venta.id }}</p>
+  <p>
+    <span class="badge badge-{{ venta.estado }}">
+      {{ venta.estado|upper }}
+    </span>
+  </p>
+</div>
+
+<div class="info-grid">
+  <div class="info-box">
+    <h3>Cliente</h3>
+    <p><strong>{{ venta.cliente.nombre }}</strong></p>
+    {% if venta.cliente.tipo_doc and venta.cliente.num_doc %}
+    <p>{{ venta.cliente.tipo_doc }}: {{ venta.cliente.num_doc }}</p>
+    {% endif %}
+    {% if venta.cliente.direccion %}
+    <p>{{ venta.cliente.direccion }}</p>
+    {% endif %}
+    {% if venta.cliente.telefono %}
+    <p>Tel: {{ venta.cliente.telefono }}</p>
+    {% endif %}
+  </div>
+  <div class="info-box">
+    <h3>Detalles de la Venta</h3>
+    <p><strong>Sucursal:</strong> {{ venta.sucursal.nombre }}</p>
+    <p><strong>Vendedor:</strong> {{ venta.user.nombre }} {{ venta.user.apellido }}</p>
+    <p><strong>Fecha:</strong> {{ venta.created_at.strftime('%d/%m/%Y %H:%M') }}</p>
+  </div>
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th style="width:40%">Producto</th>
+      <th class="text-center" style="width:10%">Cant.</th>
+      <th class="text-right" style="width:17%">P. Unitario</th>
+      <th class="text-right" style="width:13%">IVA</th>
+      <th class="text-right" style="width:20%">Subtotal</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for item in venta.detalles %}
+    <tr>
+      <td>{{ item.producto.nombre }}</td>
+      <td class="text-center">{{ item.cantidad }}</td>
+      <td class="text-right">$ {{ "%.2f"|format(item.precio_unitario) }}</td>
+      <td class="text-right">{{ "%.2f"|format(item.iva_porcentaje) }}%</td>
+      <td class="text-right">$ {{ "%.2f"|format(item.subtotal) }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<div class="totals">
+  <table>
+    <tr>
+      <td>Subtotal:</td>
+      <td class="text-right">$ {{ "%.2f"|format(venta.total - venta.iva_total) }}</td>
+    </tr>
+    <tr>
+      <td>IVA Total:</td>
+      <td class="text-right">$ {{ "%.2f"|format(venta.iva_total) }}</td>
+    </tr>
+    <tr class="total-final">
+      <td>TOTAL:</td>
+      <td class="text-right">$ {{ "%.2f"|format(venta.total) }}</td>
+    </tr>
+  </table>
+</div>
+
+<h3>Pagos</h3>
+<table>
+  <thead>
+    <tr>
+      <th>Método</th>
+      <th class="text-right">Monto</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for pago in venta.pagos %}
+    <tr>
+      <td>{{ pago.metodo_pago }}</td>
+      <td class="text-right">$ {{ "%.2f"|format(pago.monto) }}</td>
+    </tr>
+    {% endfor %}
+    <tr>
+      <td><strong>Total Pagado</strong></td>
+      <td class="text-right"><strong>$ {{ "%.2f"|format(venta.pagos|sum(attribute='monto')) }}</strong></td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="footer">
+  <p>Este documento es un comprobante de venta. Gracias por su compra.</p>
+  <p>Generado el {{ venta.created_at.strftime('%d/%m/%Y %H:%M') }}</p>
+</div>
+</body>
+</html>

@@ -1,0 +1,1 @@
+"""Dashboard — KPI queries, sales trends, and top-product analysis."""
