@@ -11,18 +11,21 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1
 
-# Install build dependencies
+# Build dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc \
     libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy only dependency files first (leverage Docker layer caching)
+# Copy only dependency files (aprovecha cache de capas)
 COPY pyproject.toml ./
 
-# Install dependencies into a local user directory
+# Crear directorio mínimo para que setuptools encuentre el paquete
+RUN mkdir -p app && touch app/__init__.py
+
+# Instalar dependencias + paquete
 RUN pip install --user --upgrade pip && \
-    pip install --user .
+    pip install --user --no-warn-script-location .
 
 # ── Stage 2: Runtime ────────────────────────────────────────────────────────
 FROM python:3.12-slim AS runtime
@@ -33,15 +36,15 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/root/.local/bin:$PATH"
 
-# Runtime libs only (no build tools)
+# Runtime libs (sin herramientas de compilación)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq5 \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy installed packages from builder
+# Paquetes instalados desde builder
 COPY --from=builder /root/.local /root/.local
 
-# Copy application code
+# Código de la aplicación
 COPY ./app ./app
 COPY ./alembic ./alembic
 COPY ./alembic.ini .
