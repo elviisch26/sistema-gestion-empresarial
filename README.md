@@ -1,6 +1,6 @@
 # Sistema de Gestión Empresarial
 
-Sistema de gestión empresarial multisu cursal con 8 módulos integrados. API REST construida con FastAPI, SQLAlchemy asíncrono, PostgreSQL y Docker.
+Sistema de gestión empresarial multisucursal con 8 módulos integrados. API REST construida con FastAPI, SQLAlchemy asíncrono, PostgreSQL y Docker + **frontend SPA** con React.
 
 ## Stack
 
@@ -15,12 +15,32 @@ Sistema de gestión empresarial multisu cursal con 8 módulos integrados. API RE
 | Autenticación | JWT (access + refresh) |
 | Contenedores | Docker + docker-compose |
 | Migraciones | Alembic asíncrono |
+| Frontend | React 18 + Vite + TypeScript |
+| UI | Tailwind CSS 4 + TanStack Query + React Router |
+
+## Estructura del proyecto
+
+```
+.
+├── backend/                 # API FastAPI
+│   ├── app/                 # Código de la aplicación
+│   ├── tests/               # Tests (pytest + SQLite en memoria)
+│   ├── alembic/             # Migraciones
+│   ├── pyproject.toml       # Dependencias y configuración Python
+│   └── Dockerfile
+├── frontend/                # SPA React
+│   ├── src/                 # Código de la aplicación
+│   ├── e2e/                 # Tests Playwright (CI)
+│   └── package.json
+├── .github/workflows/ci.yml # CI/CD
+└── docker-compose.yml       # Orquestación (app + postgres + redis)
+```
 
 ## Módulos
 
 | Módulo | Endpoints | Descripción |
 |---|---|---|
-| 🔐 **Auth** | 3 | Login JWT, refresh token, cambio de contraseña |
+| 🔐 **Auth** | 4 | Login JWT, refresh token, cambio de contraseña, perfil `/me` |
 | 👥 **Usuarios** | 5 | CRUD de usuarios, activar/desactivar |
 | 🛡️ **Roles** | 6 | CRUD de roles, matriz de permisos RBAC |
 | 👤 **Clientes** | 5 | CRUD de clientes, documento único por sucursal |
@@ -30,12 +50,14 @@ Sistema de gestión empresarial multisu cursal con 8 módulos integrados. API RE
 | 📈 **Dashboard** | 3 | KPIs cacheados en Redis, tendencias, top productos |
 | 📑 **Reportes** | 3 | Exportación CSV/XLSX de ventas, inventario, clientes |
 
-**Total**: 43 endpoints RESTful bajo `/api/v1/`.
+**Total**: 44 endpoints RESTful bajo `/api/v1/`.
 
 ## Arquitectura
 
+### Backend
+
 ```
-app/
+backend/app/
 ├── main.py                 # Punto de entrada FastAPI
 ├── core/                   # Configuración, DB, seguridad, dependencias
 │   ├── config.py           # Settings con Pydantic
@@ -57,6 +79,24 @@ app/
 ├── ventas/                 # Ventas, recibos PDF
 ├── dashboard/              # KPIs y tendencias
 └── reportes/               # Exportación CSV/XLSX
+```
+
+### Frontend
+
+```
+frontend/src/
+├── api/                    # Clientes HTTP por módulo (Axios)
+├── components/
+│   ├── layout/             # ShellLayout, Sidebar, Header, Breadcrumb
+│   ├── ui/                 # Button, Input, Table, Modal, Badge, ...
+│   └── dashboard/          # KPICard, TrendChart, TopProductsTable
+├── contexts/               # AuthContext (login, tokens, permisos)
+├── hooks/                  # TanStack Query + useVentaForm, usePagination
+├── lib/                    # Axios interceptor, tokenStorage, format
+├── mocks/                  # MSW (tests de integración)
+├── pages/                  # Una página por ruta (por módulo)
+├── types/                  # Tipos 1:1 con los schemas del backend
+└── router.tsx              # Rutas lazy + AuthGuard
 ```
 
 ### Patrones
@@ -92,8 +132,9 @@ erDiagram
 
 - Docker y docker-compose
 - O Python 3.12+ y PostgreSQL 16 local
+- Node.js 20+ (solo para frontend)
 
-## Inicio rápido
+## Inicio rápido (backend)
 
 ```bash
 # Clonar el repositorio
@@ -103,19 +144,13 @@ cd sistema-gestion-empresarial
 # Copiar configuración
 cp .env.example .env
 
-# Iniciar servicios
+# Iniciar servicios (migraciones y seed se ejecutan automáticamente)
 docker compose up -d
-
-# Ejecutar migraciones
-docker compose exec app alembic upgrade head
-
-# Sembrar datos iniciales
-docker compose exec app python -c "
-import asyncio
-from app.core.seed import seed_database
-asyncio.run(seed_database())
-"
 ```
+
+El entrypoint del contenedor `app` espera a que la base de datos esté lista, aplica las migraciones de Alembic y siembra los datos iniciales (idempotente) antes de arrancar el servidor. No hace falta correr `alembic upgrade head` ni el seed manualmente.
+
+> Para re-sembrar manualmente: `docker compose exec app python -c "import asyncio; from app.core.seed import seed_database; asyncio.run(seed_database())"`
 
 El servidor arranca en `http://localhost:8000`.
 
@@ -127,14 +162,32 @@ La documentación interactiva está disponible en:
 
 | Campo | Valor |
 |---|---|
-| Email | `admin@sge.local` |
+| Email | `admin@example.com` |
 | Contraseña | `admin123` |
 
 > **Importante**: Cambiar estas credenciales en producción mediante las variables de entorno `ADMIN_EMAIL` y `ADMIN_PASSWORD`.
 
+## Frontend (SPA)
+
+```bash
+# Desde la raíz del repo
+cd frontend
+npm install
+npm run dev
+```
+
+El frontend arranca en `http://localhost:5173`. Vite redirige `/api` hacia `http://localhost:8000` (necesitás el backend corriendo).
+
+- Login: `admin@example.com` / `admin123`
+- Tests: `npm test` (Vitest + MSW)
+- Build: `npm run build`
+
 ## Desarrollo sin Docker
 
 ```bash
+# Backend — trabajar desde backend/
+cd backend
+
 # Crear entorno virtual
 python -m venv .venv
 .venv\Scripts\activate  # Windows
@@ -143,8 +196,8 @@ python -m venv .venv
 # Instalar dependencias
 pip install -e ".[dev]"
 
-# Configurar variables de entorno
-cp .env.example .env
+# Configurar variables de entorno (docker-compose usa la del root)
+cp ../.env .env
 
 # Ejecutar migraciones
 alembic upgrade head
@@ -156,32 +209,30 @@ python -c "import asyncio; from app.core.seed import seed_database; asyncio.run(
 uvicorn app.main:app --reload
 ```
 
-## Tests
+## Tests (backend)
 
 Los tests usan SQLite en memoria (aiosqlite), no requieren PostgreSQL ni Redis.
 
 ```bash
-# Instalar dependencias de desarrollo
+cd backend
 pip install -e ".[dev]"
-
-# Ejecutar tests
 pytest tests/ -v --tb=short
 ```
 
-Actualmente **64 tests** pasan correctamente cubriendo:
+Actualmente **71 tests** pasan correctamente (1 skipped) cubriendo:
 
 | Archivo | Tests | Cobertura |
 |---|---|---|
-| `test_auth.py` | 6 | Login, refresh, cambio de contraseña, 401 |
-| `test_usuarios.py` | 8 | CRUD, permisos, activar/desactivar |
+| `test_auth.py` | 11 | Login, refresh, cambio de contraseña, `/me`, 401 |
+| `test_usuarios.py` | 9 | CRUD, permisos, activar/desactivar |
 | `test_roles.py` | 8 | CRUD, matriz de permisos, sincronización |
-| `test_clientes.py` | 8 | CRUD, documento único, paginación |
-| `test_productos.py` | 8 | CRUD, IVA, SKU único, categorías |
+| `test_clientes.py` | 9 | CRUD, documento único, paginación |
+| `test_productos.py` | 7 | CRUD, IVA, SKU único, categorías |
 | `test_inventario.py` | 8 | Stock, ajustes, movimientos, stock bajo |
-| `test_ventas.py` | 10 | Venta atómica, anulación, stock, permisos |
+| `test_ventas.py` | 8 | Venta atómica, anulación, stock, permisos |
 | `test_dashboard.py` | 5 | KPIs, tendencias, top productos |
-| `test_reportes.py` | 3 | CSV, XLSX, content-type |
-| **Total** | **64** | |
+| `test_reportes.py` | 7 | CSV, XLSX, content-type |
+| **Total** | **72** | |
 
 ## Variables de entorno
 

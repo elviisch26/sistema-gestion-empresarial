@@ -13,6 +13,9 @@ jobs:
   lint:
     name: Análisis estático
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
     steps:
       - uses: actions/checkout@v4
 
@@ -33,6 +36,9 @@ jobs:
     name: Tests
     needs: lint
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
     steps:
       - uses: actions/checkout@v4
 
@@ -69,7 +75,7 @@ jobs:
       - name: Compilar imagen
         uses: docker/build-push-action@v6
         with:
-          context: .
+          context: ./backend
           push: false
           tags: sge:ci
           cache-from: type=gha

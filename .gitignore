@@ -8,6 +8,7 @@ build/
 .venv/
 venv/
 env/
+.pytest_cache/
 
 # IDE
 .vscode/
@@ -33,6 +34,9 @@ Thumbs.db
 htmlcov/
 .coverage
 coverage.xml
+
+# Atl (agent tooling / local config)
+.atl/
 
 # WeasyPrint temp
 *.pdf
